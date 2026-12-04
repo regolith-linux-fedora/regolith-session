@@ -91,7 +91,8 @@ echo "Installed sessions:${installed:- none}"
 echo "--- System Info "
 uname -a
 
-print_file /etc/lsb-release
+# os-release names the distribution everywhere; lsb-release is Debian and Ubuntu only
+print_file /etc/os-release
 
 echo "--- Xresources"
 # The sources a login merges, in order: the system ones (unless a display

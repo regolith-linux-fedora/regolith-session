@@ -46,6 +46,7 @@ lacks() { # lacks <session> <text>
 }
 
 run wayland
+has wayland "--- /etc/os-release:"
 has wayland "--- sway"
 if grep -qx -- "--- sway" "$tmp/out-wayland"; then
     echo "ok: wayland: the sway section starts on its own line"
