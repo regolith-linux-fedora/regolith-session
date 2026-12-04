@@ -20,6 +20,7 @@ It is based on https://github.com/deuill/i3-gnome-flashback.
 Summary:        Regolith customized gnome-flashback session
 Requires:       i3
 Requires:       dbus
+Requires:       glib2
 Requires:       gnome-flashback
 Requires:       gnome-session
 Requires:       mutter-common
@@ -62,6 +63,7 @@ It is based on https://github.com/deuill/i3-gnome-flashback.
 %package -n regolith-session-sway
 Summary:        Regolith customized SwayWM session
 Requires:       dbus
+Requires:       glib2
 Requires:       gnome-session
 Requires:       gnome-settings-daemon
 Requires:       regolith-displayd
@@ -161,5 +163,5 @@ files for GNOME Flashback releases that still start them from autostart.
 %config(noreplace) /etc/xdg/autostart/gnome-flashback-polkit.desktop
 
 %changelog
-* Wed Dec 02 2026 Joseph Moon <joemoonmeta@meta.com> - 1.3.1-1
+* Thu Dec 03 2026 Joseph Moon <joemoonmeta@meta.com> - 1.3.1-1
 - Initial Fedora packaging generated from debian/ (Regolith Fedora POC)
