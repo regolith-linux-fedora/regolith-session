@@ -124,6 +124,7 @@ Tests: ibus-gnome-unit
 Depends: regolith-session-flashback,
          regolith-session-sway,
          ibus,
+         procps,
          systemd
 Restrictions: allow-stderr
 

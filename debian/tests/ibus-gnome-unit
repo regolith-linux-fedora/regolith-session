@@ -1,13 +1,17 @@
 #!/bin/sh
 # gnome-session's IBus daemon for GNOME must not start in the Regolith
-# sessions and must still start in GNOME sessions:
+# Wayland session, must start in the Regolith X11 session only when no
+# ibus-daemon runs yet, and must still start in GNOME sessions:
 # - Wayland: nothing selects an IBus engine there;
-# - X11: GNOME Flashback starts its own ibus-daemon, so a second one fails.
+# - X11: GNOME Flashback 3.58 and older start their own ibus-daemon, so a
+#   second one fails; newer GNOME Flashback leaves the daemon to this unit.
 # Evaluates the unit's conditions, including Regolith's drop-ins, as the
-# user manager would for each session.
+# user manager would for each session, and runs the X11 drop-in's
+# ExecCondition with and without a running ibus-daemon.
 set -eu
 
 unit=org.freedesktop.IBus.session.GNOME.service
+dropin=/usr/lib/systemd/user/$unit.d/regolith-x11.conf
 tmp=${AUTOPKGTEST_TMP:-$(mktemp -d)}
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-$tmp/xdg-runtime}" XDG_SESSION_CLASS=user
 mkdir -p "$XDG_RUNTIME_DIR"
@@ -28,16 +32,53 @@ for desktop in regolith-wayland regolith-x11 ubuntu gnome; do
         stopped=no
     fi
     case $desktop:$stopped in
-        regolith-*:yes) echo "ok: $unit does not start in $desktop" ;;
-        regolith-*:no)
+        regolith-wayland:yes) echo "ok: $unit does not start in $desktop" ;;
+        regolith-wayland:no)
             printf '%s\n' "$out"
             echo "FAIL: $unit would start in $desktop"
             fail=1 ;;
-        *:no) echo "ok: Regolith's drop-ins leave $unit to run in $desktop" ;;
+        *:no) echo "ok: Regolith's unit conditions leave $unit to run in $desktop" ;;
         *:yes)
             printf '%s\n' "$out"
-            echo "FAIL: Regolith's drop-ins stop $unit in $desktop"
+            echo "FAIL: Regolith's unit conditions stop $unit in $desktop"
             fail=1 ;;
     esac
 done
+
+# The X11 drop-in's ExecCondition: exit 0 starts the unit, 1 skips it.
+cond=$(sed -n 's/^ExecCondition=//p' "$dropin")
+if [ -z "$cond" ]; then
+    echo "FAIL: $dropin has no ExecCondition"
+    exit 1
+fi
+starts() {
+    if XDG_SESSION_DESKTOP=$1 sh -c "eval \"set -- \$1\"; \"\$@\"" sh "$cond"; then
+        echo yes
+    else
+        echo no
+    fi
+}
+check() {
+    if [ "$(starts "$1")" = "$2" ]; then
+        echo "ok: $unit starts=$2 in $1 $3"
+    else
+        echo "FAIL: $unit should have starts=$2 in $1 $3"
+        fail=1
+    fi
+}
+if pgrep -u "$(id -u)" -x ibus-daemon >/dev/null; then
+    echo "skip: an ibus-daemon of this user already runs, not checking the case without one"
+else
+    check regolith-x11 yes "without an ibus-daemon"
+fi
+# A stand-in process named ibus-daemon (a script's process takes the script's
+# name; a copied sleep may be a multicall binary that refuses to run renamed).
+printf '#!/bin/sh\nwhile :; do sleep 1; done\n' > "$tmp/ibus-daemon"
+chmod +x "$tmp/ibus-daemon"
+"$tmp/ibus-daemon" &
+daemon=$!
+sleep 0.5
+check regolith-x11 no "with GNOME Flashback's ibus-daemon running"
+check gnome yes "whatever runs (the drop-in only acts in regolith-x11)"
+kill "$daemon"
 exit $fail
